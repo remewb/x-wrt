@@ -1,0 +1,65 @@
+name: Build BE6L Pro minimal firmware
+
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: "Parallel make jobs"
+        required: false
+        default: "4"
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  TARGET_BOARD: airoha
+  TARGET_SUBTARGET: an7563
+  TARGET_PROFILE: tenda_be6l-pro
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+
+      - name: Install OpenWrt build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential clang flex bison g++ gawk gcc-multilib g++-multilib \
+            gettext git libncurses-dev libssl-dev python3-distutils rsync unzip \
+            zlib1g-dev file wget python3-setuptools
+
+      - name: Update and install feeds
+        run: |
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Print kernel, natflow and mt76 versions
+        run: |
+          echo "== Kernel =="
+          grep -E '^KERNEL_PATCHVER|^LINUX_VERSION|^LINUX_KERNEL_HASH' include/kernel-version.mk || true
+          find target/linux/generic -maxdepth 1 -name 'kernel-*' -print -exec cat {} \; || true
+
+          echo "== natflow =="
+          find feeds package -path '*natflow/Makefile' -print -exec grep -E 'PKG_NAME|PKG_VERSION|PKG_HASH' {} \; || true
+
+          echo "== mt76 =="
+          find feeds package -path '*mt76*/Makefile' -print -exec grep -E 'PKG_NAME|PKG_VERSION|PKG_SOURCE_VERSION|PKG_SOURCE_URL' {} \; || true
+
+      - name: Apply minimal BE6L Pro configuration
+        run: |
+          cp configs/be6l-pro-minimal.config .config
+          make defconfig
+
+      - name: Build firmware
+        run: make -j"${{ inputs.jobs || '4' }}" V=s
+
+      - name: Upload sysupgrade artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: x-wrt-be6l-pro-sysupgrade
+          path: bin/targets/airoha/an7563/*sysupgrade.bin
+          if-no-files-found: error

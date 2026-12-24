@@ -1,0 +1,31 @@
+#!/bin/sh
+# Default forwarding policy for BE6L Pro / AN7563.
+# Keep wired NATflow/PPE acceleration, but force wireless traffic to extdev
+# and disable hardware flow offload to avoid Wi-Fi flow-table instability.
+
+# Create the natflow section if the natflow-boot package has not run yet.
+test -e /etc/config/natflow || touch /etc/config/natflow || exit 1
+[ -z "$(uci -q changes natflow)" ] || exit 1
+
+if ! uci -q get natflow.main >/dev/null; then
+	uci set natflow.main=natflow || exit 1
+fi
+
+# Software flowtable stays enabled; hardware flow offload is disabled.
+uci -q batch <<'EOF'
+set firewall.@flowtable[0].flow_offloading='1'
+set firewall.@flowtable[0].flow_offloading_hw='0'
+commit firewall
+EOF
+
+# natflow.main.hwnat_wed: 1 means the driver may select NPU/WED direct path;
+# set 0 so wireless uses CPU/extdev. The init script maps this to
+# hwnat_wed_disabled=1.
+uci -q batch <<'EOF'
+set natflow.main.enabled='1'
+set natflow.main.hwnat='1'
+set natflow.main.hwnat_wed='0'
+commit natflow
+EOF
+
+exit 0
