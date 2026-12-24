@@ -59,12 +59,6 @@ jobs:
           make clean
           rm -rf staging_dir tmp build_dir/host/*/.configured build_dir/host/*/.built
 
-      - name: Verify essential APK version files exist
-        run: |
-          test -s staging_dir/target-arm_cortex-a7_musl_eabi/base-files.version
-          test -s staging_dir/target-arm_cortex-a7_musl_eabi/libc.version
-          test -s staging_dir/target-arm_cortex-a7_musl_eabi/kernel.version
-
       - name: Build firmware
         run: make -j"${{ inputs.jobs || '4' }}" V=s
 
