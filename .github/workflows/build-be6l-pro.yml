@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       jobs:
-        description: "Parallel make jobs (diagnostic run uses -j1)"
+        description: "Parallel make jobs"
         required: false
-        default: "1"
+        default: "4"
         type: string
 
 permissions:
@@ -66,7 +66,7 @@ jobs:
           test -s staging_dir/target-arm_cortex-a7_musl_eabi/kernel.version
 
       - name: Build firmware
-        run: make -j1 V=s
+        run: make -j"${{ inputs.jobs || '4' }}" V=s
 
       - name: Upload sysupgrade artifact
         uses: actions/upload-artifact@v4
