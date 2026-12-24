@@ -57,7 +57,13 @@ jobs:
       - name: Clean previous staging and build leftovers
         run: |
           make clean
-          rm -rf tmp/stage-* build_dir/host/*/.configured build_dir/host/*/.built
+          rm -rf staging_dir tmp build_dir/host/*/.configured build_dir/host/*/.built
+
+      - name: Verify essential APK version files exist
+        run: |
+          test -s staging_dir/target-arm_cortex-a7_musl_eabi/base-files.version
+          test -s staging_dir/target-arm_cortex-a7_musl_eabi/libc.version
+          test -s staging_dir/target-arm_cortex-a7_musl_eabi/kernel.version
 
       - name: Build firmware
         run: make -j1 V=s
@@ -77,7 +83,9 @@ jobs:
           name: x-wrt-be6l-pro-build-debug
           path: |
             .config
-            tmp/stage-*
+            staging_dir/target-arm_cortex-a7_musl_eabi/base-files.version
+            staging_dir/target-arm_cortex-a7_musl_eabi/libc.version
+            staging_dir/target-arm_cortex-a7_musl_eabi/kernel.version
             staging_dir/target-arm_cortex-a7_musl_eabi/stamp/.package_compile
             build_dir/target-arm_cortex-a7_musl_eabi/*/.built
           if-no-files-found: warn
