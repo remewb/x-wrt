@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       jobs:
-        description: "Parallel make jobs"
+        description: "Parallel make jobs (diagnostic run uses -j1)"
         required: false
-        default: "4"
+        default: "1"
         type: string
 
 permissions:
@@ -54,12 +54,30 @@ jobs:
           cp configs/be6l-pro-minimal.config .config
           make defconfig
 
+      - name: Clean previous staging and build leftovers
+        run: |
+          make clean
+          rm -rf tmp/stage-* build_dir/host/*/.configured build_dir/host/*/.built
+
       - name: Build firmware
-        run: make -j"${{ inputs.jobs || '4' }}" V=s
+        run: make -j1 V=s
 
       - name: Upload sysupgrade artifact
         uses: actions/upload-artifact@v4
+        if: success()
         with:
           name: x-wrt-be6l-pro-sysupgrade
           path: bin/targets/airoha/an7563/*sysupgrade.bin
           if-no-files-found: error
+
+      - name: Upload build logs and failed package stamps
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: x-wrt-be6l-pro-build-debug
+          path: |
+            .config
+            tmp/stage-*
+            staging_dir/target-arm_cortex-a7_musl_eabi/stamp/.package_compile
+            build_dir/target-arm_cortex-a7_musl_eabi/*/.built
+          if-no-files-found: warn
